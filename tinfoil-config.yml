@@ -21,7 +21,7 @@ memory: 8192
 # Per-boot keys generated inside the enclave; their public halves are in the
 # attestation, so no one outside ever holds them (design §5 "Edge keys").
 attested-keys:
-  - id: mail-tls   # ecdsa-p256: STARTTLS (ACME cert) + Device API TLS leaf; mail-front only
+  - id: mail-tls   # ecdsa-p256: STARTTLS (ACME cert) + Device API TLS leaf; mail-front only. Also endorses mail-front's own RSA STARTTLS key (Tinfoil has no rsa type)
     key: ecdsa-p256
   - id: mail-sign  # ed25519: signs each stored message (design §9)
     key: ed25519
@@ -62,7 +62,7 @@ containers:
   # routing data. No TLS key, no send key, no tunnelled port but 8080, which the
   # shim and the gateway's /ready check reach.
   - name: mail-core
-    image: "ghcr.io/fount-labs/fount-mail-edge@sha256:ee9cc82e0e147b6e26c3f9113ae54fcac44207ab8a3eb43306a83fce097fb807" # set by release
+    image: "ghcr.io/fount-labs/fount-mail-edge@sha256:d08f86b92107d87f9847f48803509e15184d6a18836ca24dd971882dfa02323b" # set by release
     command: ["core"]
     networks: [edge, internal, frontlink, sendnet]
     keys: [mail-sign, transfer]
@@ -100,10 +100,15 @@ containers:
   # STARTTLS, the CSR, and the tunnelled ports. Its one network is closed and
   # reaches only mail-core.
   - name: mail-front
-    image: "ghcr.io/fount-labs/fount-mail-edge@sha256:ee9cc82e0e147b6e26c3f9113ae54fcac44207ab8a3eb43306a83fce097fb807" # set by release
+    image: "ghcr.io/fount-labs/fount-mail-edge@sha256:d08f86b92107d87f9847f48803509e15184d6a18836ca24dd971882dfa02323b" # set by release
     command: ["front"]
     networks: [frontlink]
     keys: [mail-tls]
+    # The RSA STARTTLS key (internal/rsatls), made here at the first start in a boot.
+    # A named volume lives in memory, so it's gone each boot, but unlike a tmpfs it
+    # outlasts a restart of the container, which then reuses the key.
+    volumes:
+      - mail-front-rsa:/run/fount
     ipc: none
     restart: always
     healthcheck:
@@ -128,7 +133,7 @@ containers:
   # b327af3d…d693), the relay address and pins, the DKIM selector and the
   # enable flag here, and adds the relay host to sendout.
   - name: mail-send
-    image: "ghcr.io/fount-labs/fount-mail-edge@sha256:ee9cc82e0e147b6e26c3f9113ae54fcac44207ab8a3eb43306a83fce097fb807" # set by release
+    image: "ghcr.io/fount-labs/fount-mail-edge@sha256:d08f86b92107d87f9847f48803509e15184d6a18836ca24dd971882dfa02323b" # set by release
     command: ["send"]
     networks: [sendnet, sendout]
     keys: [send-transfer]
@@ -153,7 +158,7 @@ containers:
       - SEND_ENABLED: "1"
 
   - name: forwarder
-    image: "ghcr.io/fount-labs/fount-mail-edge@sha256:ee9cc82e0e147b6e26c3f9113ae54fcac44207ab8a3eb43306a83fce097fb807" # set by release, same digest as mail-edge
+    image: "ghcr.io/fount-labs/fount-mail-edge@sha256:d08f86b92107d87f9847f48803509e15184d6a18836ca24dd971882dfa02323b" # set by release, same digest as mail-edge
     networks: [internal, storage]
     command: ["egress-forward"]
     restart: always
