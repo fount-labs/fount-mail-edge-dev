@@ -62,7 +62,7 @@ containers:
   # routing data. No TLS key, no send key, no tunnelled port but 8080, which the
   # shim and the gateway's /ready check reach.
   - name: mail-core
-    image: "ghcr.io/fount-labs/fount-mail-edge@sha256:067a4f3b8f8b2c439525aa402d1399b7dee8be0148a4d840a9ae23bca69bc00c" # set by release
+    image: "ghcr.io/fount-labs/fount-mail-edge@sha256:4fb953878cdeb3dfb01f728b8d4b3315511899f36a10ef0079e65e390e733b53" # set by release
     command: ["core"]
     networks: [edge, internal, frontlink, sendnet]
     keys: [mail-sign, transfer]
@@ -100,7 +100,7 @@ containers:
   # STARTTLS, the CSR, and the tunnelled ports. Its one network is closed and
   # reaches only mail-core.
   - name: mail-front
-    image: "ghcr.io/fount-labs/fount-mail-edge@sha256:067a4f3b8f8b2c439525aa402d1399b7dee8be0148a4d840a9ae23bca69bc00c" # set by release
+    image: "ghcr.io/fount-labs/fount-mail-edge@sha256:4fb953878cdeb3dfb01f728b8d4b3315511899f36a10ef0079e65e390e733b53" # set by release
     command: ["front"]
     networks: [frontlink]
     keys: [mail-tls]
@@ -126,6 +126,7 @@ containers:
       - CORE_LINK: "mail-core:7025"
       - CORE_API: "mail-core:8080"
       - SMTP_PREFER_RSA: "1" # dev only: RSA certificate first, testing whether Exchange Online refuses the ECDSA chain
+      - SMTP_MAX_TLS12: "1" # dev only: STARTTLS at TLS 1.2 at most, testing whether Exchange Online fails on TLS 1.3
 
   # Holds send-transfer and, once a vault hands it over, the send keyset (DKIM
   # and the relay client key): signs and delivers what mail-core hands it. Every
@@ -134,7 +135,7 @@ containers:
   # b327af3d…d693), the relay address and pins, the DKIM selector and the
   # enable flag here, and adds the relay host to sendout.
   - name: mail-send
-    image: "ghcr.io/fount-labs/fount-mail-edge@sha256:067a4f3b8f8b2c439525aa402d1399b7dee8be0148a4d840a9ae23bca69bc00c" # set by release
+    image: "ghcr.io/fount-labs/fount-mail-edge@sha256:4fb953878cdeb3dfb01f728b8d4b3315511899f36a10ef0079e65e390e733b53" # set by release
     command: ["send"]
     networks: [sendnet, sendout]
     keys: [send-transfer]
@@ -159,7 +160,7 @@ containers:
       - SEND_ENABLED: "1"
 
   - name: forwarder
-    image: "ghcr.io/fount-labs/fount-mail-edge@sha256:067a4f3b8f8b2c439525aa402d1399b7dee8be0148a4d840a9ae23bca69bc00c" # set by release, same digest as mail-edge
+    image: "ghcr.io/fount-labs/fount-mail-edge@sha256:4fb953878cdeb3dfb01f728b8d4b3315511899f36a10ef0079e65e390e733b53" # set by release, same digest as mail-edge
     networks: [internal, storage]
     command: ["egress-forward"]
     restart: always
